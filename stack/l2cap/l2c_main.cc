@@ -39,6 +39,7 @@
 #include "l2cdefs.h"
 #include "osi/include/log.h"
 #include "osi/include/osi.h"
+#include "osi/include/properties.h"
 #include "stack_config.h"
 
 /******************************************************************************/
@@ -467,6 +468,10 @@ static void process_l2cap_cmd(tL2C_LCB* p_lcb, uint8_t* p, uint16_t pkt_len) {
           break;
         }
         if (p_ccb->local_id != id) {
+          char pts_cert[PROPERTY_VALUE_MAX] = {0};
+          osi_property_get("vendor.bt.pts.certification", pts_cert, "false");
+          if (!strcmp(pts_cert, "true"))
+            l2cu_send_peer_connect_req(p_ccb);
           L2CAP_TRACE_WARNING("L2CAP - con rsp - bad ID. Exp: %d Got: %d",
                               p_ccb->local_id, id);
           break;
