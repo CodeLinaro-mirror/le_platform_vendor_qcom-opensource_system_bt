@@ -686,6 +686,7 @@ void smp_process_pairing_public_key(tSMP_CB* p_cb, tSMP_INT_DATA* p_data) {
 
   if (!ECC_ValidatePoint(pt)) {
     //android_errorWriteLog(0x534e4554, "72377774");
+    reason = SMP_DHKEY_CHK_FAIL;
     smp_sm_event(p_cb, SMP_AUTH_CMPL_EVT, &reason);
     return;
   }
