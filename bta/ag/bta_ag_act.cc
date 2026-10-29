@@ -886,6 +886,19 @@ void bta_ag_svc_conn_open(tBTA_AG_SCB* p_scb,
       tBTA_AG_DATA data = {};
       data.api_set_active_device.active_device_addr = p_scb->peer_addr;
       bta_ag_api_set_active_device(&data);
+      /* OOR recovery: re-register SCO listen since bta_ag_sco_listen() may
+       * have been called before active_device_addr was set (e.g. after BT
+       * restart in OOR scenario). Only retry under PTS certification mode.
+       */
+      char pts_cert_val[PROPERTY_VALUE_MAX] = {0};
+      osi_property_get("vendor.bt.pts.certification", pts_cert_val, "false");
+      if (!strcmp(pts_cert_val, "true") &&
+          (bta_ag_cb.sco.state == BTA_AG_SCO_SHUTDOWN_ST ||
+           bta_ag_cb.sco.state == BTA_AG_SCO_LISTEN_ST)) {
+        APPL_TRACE_WARNING("%s: PTS OOR recovery: re-registering SCO listen"
+                           " for %s", __func__, p_scb->peer_addr.ToString().c_str());
+        bta_ag_sco_listen(p_scb, NULL);
+      }
     }
     (*bta_ag_cb.p_cback)(BTA_AG_CONN_EVT, (tBTA_AG*)&evt);
 
