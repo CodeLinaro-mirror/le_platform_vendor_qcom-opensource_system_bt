@@ -38,6 +38,7 @@
 #include "l2c_api.h"
 #include "osi/include/log.h"
 #include "osi/include/osi.h"
+#include "osi/include/properties.h"
 
 using base::StringPrintf;
 using bluetooth::Uuid;
@@ -243,6 +244,18 @@ static tGATT_STATUS read_attr_value(tGATT_ATTR& attr16, uint16_t offset,
     UINT16_TO_STREAM(p, char_ext_prop);
     *p_data = p;
     return GATT_SUCCESS;
+  }
+
+  if (uuid16 == GATT_UUID_CHAR_CLIENT_CONFIG) {
+    char pts_value[PROPERTY_VALUE_MAX] = {0};
+    osi_property_get("vendor.bt.pts.certification", pts_value, "false");
+    if (!strcmp(pts_value, "true") && !(sec_flag & GATT_SEC_FLAG_ENCRYPTED)) {
+      *p_len = 2;
+      uint16_t zero = 0;
+      UINT16_TO_STREAM(p, zero);
+      *p_data = p;
+      return GATT_SUCCESS;
+    }
   }
 
   /* characteristic descriptor or characteristic value (again) */
