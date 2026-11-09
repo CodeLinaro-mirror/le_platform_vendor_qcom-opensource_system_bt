@@ -636,6 +636,10 @@ void l2cble_process_sig_cmd(tL2C_LCB* p_lcb, uint8_t* p, uint16_t pkt_len) {
 
   switch (cmd_code) {
     case L2CAP_CMD_REJECT:
+      if (cmd_len < sizeof(reason)) {
+        L2CAP_TRACE_WARNING("L2CAP - LE - short reject command: %d", cmd_len);
+        return;
+      }
       STREAM_TO_UINT16(reason, p);
       PTS_TRACE_INFO("l2cap received the reject command, reason code:%d.\n",reason);
       break;

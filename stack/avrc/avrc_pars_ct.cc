@@ -713,6 +713,10 @@ static tAVRC_STS avrc_ctrl_pars_vendor_rsp(tAVRC_MSG_VENDOR* p_msg,
       }
       min_len += 1;
       BE_STREAM_TO_UINT8(p_result->list_app_values.num_val, p);
+      if (p_result->list_app_values.num_val > AVRC_MAX_APP_ATTR_SIZE) {
+        android_errorWriteLog(0x534e4554, "78526423");
+        p_result->list_app_values.num_val = AVRC_MAX_APP_ATTR_SIZE;
+      }
       AVRC_TRACE_DEBUG("%s value count = %d ", __func__,
                        p_result->list_app_values.num_val);
       min_len += p_result->list_app_values.num_val;
@@ -770,10 +774,28 @@ static tAVRC_STS avrc_ctrl_pars_vendor_rsp(tAVRC_MSG_VENDOR* p_msg,
       p_result->get_app_attr_txt.p_attrs = (tAVRC_APP_SETTING_TEXT*)osi_calloc(
           num_attrs * sizeof(tAVRC_APP_SETTING_TEXT));
       for (int xx = 0; xx < num_attrs; xx++) {
+        min_len += 4;
+        if (len < min_len) {
+          for (int j = 0; j < xx; j++) {
+            osi_free(p_result->get_app_attr_txt.p_attrs[j].p_str);
+          }
+          osi_free_and_reset((void**)&p_result->get_app_attr_txt.p_attrs);
+          p_result->get_app_attr_txt.num_attr = 0;
+          goto length_error;
+        }
         BE_STREAM_TO_UINT8(p_result->get_app_attr_txt.p_attrs[xx].attr_id, p);
         BE_STREAM_TO_UINT16(p_result->get_app_attr_txt.p_attrs[xx].charset_id,
                             p);
         BE_STREAM_TO_UINT8(p_result->get_app_attr_txt.p_attrs[xx].str_len, p);
+        min_len += p_result->get_app_attr_txt.p_attrs[xx].str_len;
+        if (len < min_len) {
+          for (int j = 0; j < xx; j++) {
+            osi_free(p_result->get_app_attr_txt.p_attrs[j].p_str);
+          }
+          osi_free_and_reset((void**)&p_result->get_app_attr_txt.p_attrs);
+          p_result->get_app_attr_txt.num_attr = 0;
+          goto length_error;
+        }
         if (p_result->get_app_attr_txt.p_attrs[xx].str_len != 0) {
           uint8_t* p_str = (uint8_t*)osi_malloc(
               p_result->get_app_attr_txt.p_attrs[xx].str_len);
@@ -793,6 +815,7 @@ static tAVRC_STS avrc_ctrl_pars_vendor_rsp(tAVRC_MSG_VENDOR* p_msg,
         p_result->get_app_val_txt.num_attr = 0;
         break;
       }
+      min_len += 1;
       BE_STREAM_TO_UINT8(num_vals, p);
       if (num_vals > AVRC_MAX_APP_ATTR_SIZE) {
         num_vals = AVRC_MAX_APP_ATTR_SIZE;

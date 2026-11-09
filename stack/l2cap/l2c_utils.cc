@@ -764,7 +764,7 @@ void l2cu_send_peer_config_rsp(tL2C_CCB* p_ccb, tL2CAP_CFG_INFO* p_cfg) {
  ******************************************************************************/
 void l2cu_send_peer_config_rej(tL2C_CCB* p_ccb, uint8_t* p_data,
                                uint16_t data_len, uint16_t rej_len) {
-  uint16_t len, cfg_len, buf_space, len1;
+  uint16_t len, cfg_len, buf_space, len1, opt_len;
   uint8_t *p, *p_hci_len, *p_data_end;
   uint8_t cfg_code;
 
@@ -819,8 +819,19 @@ void l2cu_send_peer_config_rej(tL2C_CCB* p_ccb, uint8_t* p_data,
   /* Now, put the rejected options */
   p_data_end = p_data + data_len;
   while (p_data < p_data_end) {
+    if ((p_data_end - p_data) < L2CAP_CFG_OPTION_OVERHEAD) {
+      break;
+    }
+
     cfg_code = *p_data;
     cfg_len = *(p_data + 1);
+    opt_len = cfg_len + L2CAP_CFG_OPTION_OVERHEAD;
+
+    /* bad length; force loop exit */
+    if (opt_len > (uint16_t)(p_data_end - p_data)) {
+      p_data = p_data_end;
+      break;
+    }
 
     switch (cfg_code & 0x7F) {
       /* skip known options */
@@ -830,30 +841,23 @@ void l2cu_send_peer_config_rej(tL2C_CCB* p_ccb, uint8_t* p_data,
       case L2CAP_CFG_TYPE_FCR:
       case L2CAP_CFG_TYPE_FCS:
       case L2CAP_CFG_TYPE_EXT_FLOW:
-        p_data += cfg_len + L2CAP_CFG_OPTION_OVERHEAD;
+        p_data += opt_len;
         break;
 
       /* unknown options; copy into rsp if not hints */
       default:
-        /* sanity check option length */
-        if ((cfg_len + L2CAP_CFG_OPTION_OVERHEAD) <= data_len) {
-          if ((cfg_code & 0x80) == 0) {
-            if (buf_space >= (cfg_len + L2CAP_CFG_OPTION_OVERHEAD)) {
-              memcpy(p, p_data, cfg_len + L2CAP_CFG_OPTION_OVERHEAD);
-              p += cfg_len + L2CAP_CFG_OPTION_OVERHEAD;
-              buf_space -= (cfg_len + L2CAP_CFG_OPTION_OVERHEAD);
-            } else {
-              L2CAP_TRACE_WARNING("L2CAP - cfg_rej exceeds allocated buffer");
-              p_data = p_data_end; /* force loop exit */
-              break;
-            }
+        if ((cfg_code & 0x80) == 0) {
+          if (buf_space >= opt_len) {
+            memcpy(p, p_data, opt_len);
+            p += opt_len;
+            buf_space -= opt_len;
+          } else {
+            L2CAP_TRACE_WARNING("L2CAP - cfg_rej exceeds allocated buffer");
+            p_data = p_data_end; /* force loop exit */
+            break;
           }
-          p_data += cfg_len + L2CAP_CFG_OPTION_OVERHEAD;
         }
-        /* bad length; force loop exit */
-        else {
-          p_data = p_data_end;
-        }
+        p_data += opt_len;
         break;
     }
   }
