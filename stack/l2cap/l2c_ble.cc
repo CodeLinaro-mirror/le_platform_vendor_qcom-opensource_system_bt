@@ -37,6 +37,7 @@
 #include "l2c_int.h"
 #include "l2cdefs.h"
 #include "osi/include/osi.h"
+#include "osi/include/properties.h"
 #include "stack_config.h"
 
 using base::StringPrintf;
@@ -833,6 +834,18 @@ void l2cble_process_sig_cmd(tL2C_LCB* p_lcb, uint8_t* p, uint16_t pkt_len) {
           l2c_csm_execute(p_ccb, L2CEVT_L2CAP_CONNECT_RSP_NEG, &con_info);
         }
       } else {
+        char pts_cert[PROPERTY_VALUE_MAX] = {0};
+        osi_property_get("vendor.bt.pts.certification", pts_cert, "false");
+        if (!strcmp(pts_cert, "true")) {
+          tL2C_CCB* p_retry_ccb = p_lcb->ccb_queue.p_first_ccb;
+          for (; p_retry_ccb; p_retry_ccb = p_retry_ccb->p_next_ccb) {
+            if (p_retry_ccb->chnl_state == CST_W4_L2CAP_CONNECT_RSP) {
+              l2cu_send_peer_ble_credit_based_conn_req(p_retry_ccb);
+              break;
+            }
+          }
+          break;
+        }
         L2CAP_TRACE_DEBUG("I DO NOT remember the connection req");
         con_info.l2cap_result = L2CAP_LE_INVALID_SOURCE_CID;
         l2c_csm_execute(p_ccb, L2CEVT_L2CAP_CONNECT_RSP_NEG, &con_info);
