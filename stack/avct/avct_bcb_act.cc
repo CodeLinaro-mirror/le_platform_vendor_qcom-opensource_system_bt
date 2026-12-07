@@ -69,6 +69,12 @@ static BT_HDR* avct_bcb_msg_asmbl(UNUSED_ATTR tAVCT_BCB* p_bcb, BT_HDR* p_buf) {
   uint8_t* p;
   uint8_t pkt_type;
 
+  if (p_buf->len == 0) {
+    osi_free_and_reset((void**)&p_buf);
+    android_errorWriteLog(0x534e4554, "79944113");
+    return nullptr;
+  }
+
   /* parse the message header */
   p = (uint8_t*)(p_buf + 1) + p_buf->offset;
   pkt_type = AVCT_PKT_TYPE(p);
@@ -514,6 +520,14 @@ void avct_bcb_msg_ind(tAVCT_BCB* p_bcb, tAVCT_LCB_EVT* p_data) {
     return;
   }
 
+  if (p_data->p_buf->len < AVCT_HDR_LEN_SINGLE) {
+    AVCT_TRACE_WARNING("Invalid AVCTP packet length %d: must be at least %d",
+                       p_data->p_buf->len, AVCT_HDR_LEN_SINGLE);
+    osi_free_and_reset((void**)&p_data->p_buf);
+    android_errorWriteLog(0x534e4554, "79944113");
+    return;
+  }
+
   /* this p_buf is to be reported through p_msg_cback. The layer_specific
    * needs to be set properly to indicate that it is received through
    * browsing channel */
@@ -523,14 +537,6 @@ void avct_bcb_msg_ind(tAVCT_BCB* p_bcb, tAVCT_LCB_EVT* p_data) {
    */
   p_data->p_buf = avct_bcb_msg_asmbl(p_bcb, p_data->p_buf);
   if (p_data->p_buf == NULL) {
-    return;
-  }
-
-  if (p_data->p_buf->len < AVCT_HDR_LEN_SINGLE) {
-    AVCT_TRACE_WARNING("Invalid AVCTP packet length %d: must be at least %d",
-                       p_data->p_buf->len, AVCT_HDR_LEN_SINGLE);
-    osi_free_and_reset((void**)&p_data->p_buf);
-    android_errorWriteLog(0x534e4554, "79944113");
     return;
   }
 

@@ -554,7 +554,7 @@ uint8_t rfc_parse_data(tRFC_MCB* p_mcb, MX_FRAME* p_frame, BT_HDR* p_buf) {
 
   /* All control frames that we are sending are sent with P=1, expect */
   /* reply with F=1 */
-  /* According to TS 07.10 spec ivalid frames are discarded without */
+  /* According to TS 07.10 spec invalid frames are discarded without */
   /* notification to the sender */
   switch (p_frame->type) {
     case RFCOMM_SABME:
